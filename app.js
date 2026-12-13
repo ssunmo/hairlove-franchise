@@ -312,7 +312,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 handleSuccess();
             } else {
                 console.error(json);
-                alert('전송 중 오류가 발생했습니다. 이메일(chongchon3@gmail.com)로 직접 문의해 주시거나 잠시 후 다시 시도해 주세요.');
+                alert('전송 중 오류가 발생했습니다. 이메일(info@hairlove.kr)로 직접 문의해 주시거나 잠시 후 다시 시도해 주세요.');
                 submitBtn.disabled = false;
                 submitBtn.innerHTML = originalBtnText;
             }
