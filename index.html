@@ -455,17 +455,17 @@
                             <div class="form-group-2">
                                 <div class="form-group">
                                     <label for="username">성함 <span class="required">*</span></label>
-                                    <input type="text" id="username" name="username" placeholder="성함을 입력하세요" required>
+                                    <input type="text" id="username" name="username" maxlength="255" placeholder="성함을 입력하세요" required>
                                 </div>
                                 <div class="form-group">
                                     <label for="userphone">연락처 <span class="required">*</span></label>
-                                    <input type="tel" id="userphone" name="userphone" placeholder="010-0000-0000" required>
+                                    <input type="tel" id="userphone" name="userphone" maxlength="13" placeholder="010-0000-0000" required>
                                 </div>
                             </div>
                             <div class="form-group-2">
                                 <div class="form-group">
                                     <label for="location">희망 지역 <span class="required">*</span></label>
-                                    <input type="text" id="location" name="location" placeholder="시/군/구 기재" required>
+                                    <input type="text" id="location" name="location" maxlength="255" placeholder="시/군/구 기재" required>
                                 </div>
                                 <div class="form-group">
                                     <label for="budget">예상 창업 예산</label>
@@ -479,7 +479,7 @@
                             </div>
                             <div class="form-group">
                                 <label for="message">상세 문의 사항</label>
-                                <textarea id="message" name="message" rows="5" placeholder="궁금하신 내용을 자세하게 적어주시면 빠른 상담에 도움이 됩니다."></textarea>
+                                <textarea id="message" name="message" maxlength="5000" rows="5" placeholder="궁금하신 내용을 자세하게 적어주시면 빠른 상담에 도움이 됩니다."></textarea>
                             </div>
                             <div class="form-checkbox">
                                 <input type="checkbox" id="privacy" name="privacy" required>
@@ -547,6 +547,6 @@
         </div>
     </div>
 
-    <script src="app.js?v=4.1"></script>
+    <script src="app.js?v=4.2"></script>
 </body>
 </html>
