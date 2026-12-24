@@ -198,15 +198,11 @@ document.addEventListener('DOMContentLoaded', () => {
         });
     });
 
-    // 7. Form Submission & Validation with Web3Forms & LocalStorage backup
+    // 7. Franchise inquiries
     const form = document.getElementById('franchise-form');
     const submitBtn = form.querySelector('.btn-submit');
     const successModal = document.getElementById('success-modal');
     const modalCloseBtn = document.getElementById('modal-close-btn');
-
-    // Access Key configuration
-    // 주인님, web3forms.com 에서 발급받으신 액세스 키를 아래에 입력해 주시면 실제 이메일 전송이 활성화됩니다.
-    const WEB3FORMS_ACCESS_KEY = "5a2af75a-0b6e-4e3a-90bd-9f432acb9a44"; 
 
     // Auto-format phone number input (010-XXXX-XXXX)
     const phoneInput = document.getElementById('userphone');
@@ -222,107 +218,58 @@ document.addEventListener('DOMContentLoaded', () => {
         });
     }
 
-    form.addEventListener('submit', (e) => {
-        e.preventDefault();
-        
-        // Simple input extraction
-        const name = document.getElementById('username').value.trim();
-        const phone = document.getElementById('userphone').value.trim();
-        const location = document.getElementById('location').value.trim();
-        const budget = document.getElementById('budget').value;
-        const message = document.getElementById('message').value.trim();
-        const privacyChecked = document.getElementById('privacy').checked;
+    form.addEventListener('submit', async (event) => {
+        event.preventDefault();
+        if (submitBtn.disabled) return;
 
-        if (!name || !phone || !location || !privacyChecked) {
-            alert('필수 작성 항목을 모두 채워주세요.');
+        const fields = new FormData(form);
+        const inquiry = {
+            site: 'hairlove',
+            name: fields.get('username').trim(),
+            phone: fields.get('userphone').trim(),
+            location: fields.get('location').trim(),
+            budget: fields.get('budget'),
+            message: fields.get('message').trim(),
+            consent: fields.has('privacy')
+        };
+        if (!inquiry.name || !inquiry.location || !inquiry.consent || inquiry.phone.replace(/\D/g, '').length < 3) {
+            alert('성함과 연락처, 희망 지역, 개인정보 동의 여부를 확인해 주세요.');
             return;
         }
 
-        // Disable button & change text to show sending status
         const originalBtnText = submitBtn.innerHTML;
         submitBtn.disabled = true;
         submitBtn.innerHTML = '신청서 전송 중... <i class="fa-solid fa-spinner fa-spin"></i>';
-
-        // LocalStorage backup data
-        const inquiryData = {
-            name,
-            phone,
-            location,
-            budget,
-            message,
-            submittedAt: new Date().toISOString()
-        };
-
-        // Prepare Web3Forms payload
-        let budgetLabel = '미선택';
-        if (budget === '2000-3000') budgetLabel = '2,000만원 ~ 3,000만원';
-        else if (budget === '3000-5000') budgetLabel = '3,000만원 ~ 5,000만원';
-        else if (budget === '5000-over') budgetLabel = '5,000만원 이상';
-
-        const formData = {
-            access_key: WEB3FORMS_ACCESS_KEY,
-            name: name,
-            phone: phone,
-            location: location,
-            budget: budgetLabel,
-            message: message,
-            subject: `[머릿결사랑] 가맹 문의 신청서가 접수되었습니다 - ${name}님`,
-            from_name: "머릿결사랑 프랜차이즈"
-        };
-
-        const handleSuccess = () => {
-            // Backup to LocalStorage
-            let existingInquiries = JSON.parse(localStorage.getItem('franchise_inquiries') || '[]');
-            existingInquiries.push(inquiryData);
-            localStorage.setItem('franchise_inquiries', JSON.stringify(existingInquiries));
-
-            // Restore button
-            submitBtn.disabled = false;
-            submitBtn.innerHTML = originalBtnText;
-
-            // Open Success Modal
+        try {
+            const response = await fetch('https://api.floen.co.kr/api/v1/inquiries/websites', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+                credentials: 'omit',
+                redirect: 'error',
+                signal: AbortSignal.timeout(30000),
+                body: JSON.stringify(inquiry)
+            });
+            if (response.status === 429) {
+                alert('잠시 후 다시 신청해 주세요. info@hairlove.kr로도 문의하실 수 있습니다.');
+                return;
+            }
+            if (response.status === 422) {
+                alert('성함과 연락처, 희망 지역을 확인해 주세요. info@hairlove.kr로도 문의하실 수 있습니다.');
+                return;
+            }
+            const receipt = await response.json();
+            if (response.status !== 201 || receipt?.success !== true || receipt.site !== inquiry.site) {
+                throw new Error('Unconfirmed inquiry');
+            }
+            form.reset();
             successModal.classList.add('open');
             syncOverlayState();
-
-            // Form reset
-            form.reset();
-        };
-
-        // If Access Key is not configured yet, run demo mode (success modal only)
-        if (WEB3FORMS_ACCESS_KEY === "YOUR_ACCESS_KEY_HERE" || !WEB3FORMS_ACCESS_KEY) {
-            console.log("Web3Forms Access Key is not configured. Running in demo mode.");
-            setTimeout(() => {
-                handleSuccess();
-            }, 1000);
-            return;
-        }
-
-        // Actual Send via Web3Forms API
-        fetch('https://api.web3forms.com/submit', {
-            method: 'POST',
-            headers: {
-                'Content-Type': 'application/json',
-                'Accept': 'application/json'
-            },
-            body: JSON.stringify(formData)
-        })
-        .then(async (response) => {
-            let json = await response.json();
-            if (response.status === 200) {
-                handleSuccess();
-            } else {
-                console.error(json);
-                alert('전송 중 오류가 발생했습니다. 이메일(info@hairlove.kr)로 직접 문의해 주시거나 잠시 후 다시 시도해 주세요.');
-                submitBtn.disabled = false;
-                submitBtn.innerHTML = originalBtnText;
-            }
-        })
-        .catch(error => {
-            console.error(error);
-            alert('네트워크 오류가 발생했습니다. 잠시 후 다시 시도해 주세요.');
+        } catch {
+            alert('전송 오류로 접수 여부를 확인하지 못했습니다. 입력한 내용은 유지됩니다. 잠시 후 다시 시도하거나 info@hairlove.kr로 문의해 주세요.');
+        } finally {
             submitBtn.disabled = false;
             submitBtn.innerHTML = originalBtnText;
-        });
+        }
     });
 
     modalCloseBtn.addEventListener('click', () => {

@@ -1,5 +1,5 @@
 // Browser requests for the production origin are fulfilled ONLY from this checkout.
-// All form POSTs are mocked; no inquiry reaches Web3Forms or sends an email.
+// All form POSTs are mocked; no inquiry reaches FLOEN or sends an email.
 const assert = require('node:assert/strict');
 const fs = require('node:fs/promises');
 const path = require('node:path');
@@ -25,13 +25,16 @@ async function attachRoutes(page, errors, formMode = { value: 'success', request
             const filename = path.resolve(root, '.' + decodeURIComponent(url.pathname === '/' ? '/index.html' : url.pathname));
             assert(filename.startsWith(root + path.sep));
             await route.fulfill({ path: filename });
-        } else if (url.hostname === 'api.web3forms.com') {
+        } else if (url.href === 'https://api.floen.co.kr/api/v1/inquiries/websites' && request.method() === 'POST') {
             formMode.requests.push(JSON.parse(request.postData()));
             if (formMode.value === 'offline') return route.abort('failed');
             await route.fulfill({
-                status: formMode.value === 'success' ? 200 : 500,
+                status: formMode.value === 'error' ? 503 : 201,
                 contentType: 'application/json',
-                body: JSON.stringify({ success: formMode.value === 'success' })
+                body: JSON.stringify({
+                    site: formMode.value === 'wrong-site' ? 'cleantech' : 'hairlove',
+                    success: formMode.value !== 'error'
+                })
             });
         } else if (request.method() === 'GET' && ['fonts.googleapis.com', 'fonts.gstatic.com', 'cdnjs.cloudflare.com'].includes(url.hostname)) {
             await route.continue();
@@ -245,24 +248,29 @@ async function checkForm(page, mode) {
     await page.locator('.btn-submit').click();
     await page.waitForFunction(() => document.querySelector('#success-modal').classList.contains('open'));
     assert.equal(mode.requests.length, 1);
-    assert.equal(mode.requests[0].phone, '010-1234-5678');
-    assert.equal(mode.requests[0].budget, '2,000만원 ~ 3,000만원');
+    assert.deepEqual(mode.requests[0], {
+        site: 'hairlove', name: '화면 검증', phone: '010-1234-5678',
+        location: '모의 테스트 지역', budget: '2000-3000',
+        message: '자동 검증: 외부 전송 없는 모의 응답', consent: true
+    });
+    assert.equal(await page.evaluate(() => localStorage.getItem('franchise_inquiries')), null);
     assert.equal(await page.locator('#username').inputValue(), '');
     await page.locator('#modal-close-btn').click();
     assert(!await page.locator('body').evaluate(el => el.classList.contains('no-scroll')));
 
-    for (const failure of ['error', 'offline']) {
+    for (const failure of ['error', 'wrong-site', 'offline']) {
         mode.value = failure;
         await page.locator('#username').fill('모의 오류 테스트');
         await page.locator('#userphone').fill('01012345678');
         await page.locator('#location').fill('테스트');
         await page.locator('#privacy').check();
         const dialogPromise = page.waitForEvent('dialog').then(async dialog => {
-            assert(dialog.message().includes('오류'));
+            assert(dialog.message().includes('info@hairlove.kr'));
             await dialog.dismiss();
         });
         await page.locator('.btn-submit').click();
         await dialogPromise;
+        assert(!await page.locator('#success-modal').isVisible());
         assert(await page.locator('.btn-submit').isEnabled());
         assert.equal(await page.locator('#username').inputValue(), '모의 오류 테스트');
     }
